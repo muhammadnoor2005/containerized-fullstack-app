@@ -1,0 +1,18 @@
+[Unit]
+Description=Redis Cache Container
+
+[Container]
+Image=docker.io/library/redis:8-alpine
+ContainerName=practice-redis
+Network=podman-net.network
+Volume=redis-data.volume:/data:Z
+PublishPort=6379:6379
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+
+Exec=redis-server --appendonly yes --requirepass some_password
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

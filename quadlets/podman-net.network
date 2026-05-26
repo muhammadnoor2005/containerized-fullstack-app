@@ -1,0 +1,6 @@
+[Unit]
+Description=Podman Bridge Network
+
+[Network]
+NetworkName=podman_net
+Label=app=podman-stack

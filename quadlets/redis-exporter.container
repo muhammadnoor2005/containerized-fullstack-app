@@ -1,0 +1,18 @@
+[Unit]
+Description=Prometheus Redis Exporter
+Wants=redis.service
+After=redis.service
+
+[Container]
+Image=docker.io/oliver006/redis_exporter:v1.84.0-alpine
+ContainerName=practice-redis-exporter
+Network=podman-net.network
+
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+Exec=sh -c 'export REDIS_ADDR="redis://practice-redis:6379" && export REDIS_PASSWORD="$${REDIS_PASSWORD}"
+
+[Service]
+Restart=unless-stopped
+
+[Install]
+WantedBy=default.target

@@ -1,159 +1,307 @@
-# Docker Practice Stack 🐳
+# Podman Practice Stack 🦭
 
-Welcome to the **Docker Practice Stack**, a production-shaped Docker Compose lab designed for practicing and mastering multi-container application development. 
+A production-shaped **Podman + systemd** lab for practicing and mastering multi-container application deployment without a daemon.
 
-## 🎯 What it does and Why it was built
+---
 
-This project runs a comprehensive microservices-style stack locally, including a minimal Next.js frontend, an Express backend API, PostgreSQL with Prisma ORM, Redis, RabbitMQ, Prometheus, Grafana, and various service exporters on a dedicated bridge network. 
+## 🎯 What It Does & Why It Was Built
 
-**Why it was built:**  
-This project exists to make Docker and modern deployment fundamentals concrete. It bridges the gap between basic tutorials and real-world production environments. By using this stack, developers can practice and experiment with:
-- Docker images and multi-stage builds.
-- Container health checks and service discovery.
-- Persistent volumes and data management.
-- App-to-app networking and environment variable configuration.
-- Database migrations, queues, caches, and comprehensive observability.
+This project runs a comprehensive microservices-style stack using **Podman Quadlets** — declarative container definitions that systemd manages natively. The stack includes:
+
+- A **Next.js** frontend UI
+- An **Express** backend API (with Prisma ORM, Redis, and RabbitMQ integration)
+- **PostgreSQL** for relational storage
+- **Redis** for fast caching and counters
+- **RabbitMQ** as a message broker (with native Prometheus plugin)
+- A full **observability layer**: Prometheus, Grafana, and three exporters
+
+**Why it was built:**
+This project bridges the gap between basic container tutorials and real-world Linux production deployments. Instead of relying on a Docker daemon or Compose CLI, it uses the Podman + systemd approach — the same pattern used on modern production Linux servers. By working through this stack, developers practice:
+
+- Writing **Podman Quadlets** (`.container`, `.volume`, `.network` unit files)
+- Letting **systemd** control container lifecycle, startup ordering, and restart behaviour
+- Rootless containers and their security advantages
+- Persistent named volumes, custom bridge networks, and health checks
+- Database migrations, message queues, caches, and full observability
+
+---
 
 ## 🏗️ Architecture
 
-Below is the architectural diagram of the system showing how the services interact with each other and the observability layer.
+### System Diagram
 
 ```mermaid
 flowchart LR
-    %% Core App
-    Browser[Browser / Client] --> Frontend[Next.js Frontend]
-    Frontend --> Backend[Express Backend API]
-    
-    %% Databases & Queues
-    Backend --> Prisma[Prisma ORM]
-    Prisma --> Postgres[(PostgreSQL)]
-    Backend --> Redis[(Redis Cache)]
-    Backend --> RabbitMQ[(RabbitMQ Queue)]
+    %% Client Layer
+    Browser["Browser / Client"] --> Frontend["Next.js Frontend\n:3000"]
 
-    %% Observability Stack
-    Prometheus[Prometheus] --> Backend
-    Prometheus --> PostgresExporter[Postgres Exporter]
-    Prometheus --> RedisExporter[Redis Exporter]
-    Prometheus --> RabbitMQExporter[RabbitMQ Prometheus Plugin]
-    Prometheus --> NodeExporter[Node Exporter]
-    
+    %% App Layer
+    Frontend --> Backend["Express Backend API\n:7000"]
+
+    %% Data Layer
+    Backend --> Prisma["Prisma ORM"]
+    Prisma --> Postgres[("PostgreSQL\n:5432")]
+    Backend --> Redis[("Redis Cache\n:6379")]
+    Backend --> RabbitMQ[("RabbitMQ\n:5672 / :15672")]
+
+    %% Observability Layer
+    Prometheus["Prometheus\n:9090"] --> Backend
+    Prometheus --> PostgresExporter["Postgres Exporter"]
+    Prometheus --> RedisExporter["Redis Exporter"]
+    Prometheus --> RabbitMQExporter["RabbitMQ Prometheus Plugin\n:15692"]
+    Prometheus --> NodeExporter["Node Exporter"]
+
     PostgresExporter --> Postgres
     RedisExporter --> Redis
     RabbitMQExporter --> RabbitMQ
-    
-    Grafana[Grafana] --> Prometheus
+
+    Grafana["Grafana\n:3001"] --> Prometheus
 ```
+
+### Quadlet → systemd Relationship
+
+```
+quadlets/
+├── podman-net.network          →  systemd creates a named Podman bridge network
+├── postgres-data.volume        →  systemd creates a named volume for Postgres
+├── redis-data.volume           →  systemd creates a named volume for Redis
+├── rabbitmq-data.volume        →  systemd creates a named volume for RabbitMQ
+├── prometheus-data.volume      →  systemd creates a named volume for Prometheus
+├── grafana-data.volume         →  systemd creates a named volume for Grafana
+├── postgres.container          →  systemd manages the Postgres container
+├── redis.container             →  systemd manages the Redis container
+├── rabbitmq.container          →  systemd manages the RabbitMQ container
+├── postgres-exporter.container →  systemd manages the Postgres exporter
+├── redis-exporter.container    →  systemd manages the Redis exporter
+├── node-exporter.container     →  systemd manages the Node exporter
+├── backend.container           →  systemd manages the Express API
+├── frontend.container          →  systemd manages the Next.js app
+├── prometheus.container        →  systemd manages Prometheus
+└── grafana.container           →  systemd manages Grafana
+```
+
+Each `.container` file is a declarative unit file read by `podman-systemd-generator` and translated into a real systemd service. Startup ordering and dependency management are expressed using `Wants=` / `After=` directives — no Compose CLI required.
 
 ### Services Overview
 
-| Service | Port | Purpose |
-| --- | ---: | --- |
-| **frontend** | `3000` | Next.js UI for viewing the stack status and creating test events. |
-| **backend** | `7000` | Express API utilizing Prisma, Redis, RabbitMQ, and exposing Prometheus metrics. |
-| **postgres** | `5432` | Relational storage. Data is persisted in a `postgres_data` volume. |
-| **redis** | `6379` | Fast cache/counter storage. Data is persisted in a `redis_data` volume. |
-| **rabbitmq** | `5672`, `15672` | Message broker, management UI, and Prometheus metrics. |
-| **prometheus**| `9090` | Centralized metrics collection. Data is persisted in a `prometheus_data` volume. |
-| **grafana** | `3001` | Interactive metrics dashboards. Data is persisted in a `grafana_data` volume. |
+| Service | Port(s) | Image | Purpose |
+| --- | ---: | --- | --- |
+| **frontend** | `3000` | `localhost/practice-frontend:latest` | Next.js UI — stack status and test events |
+| **backend** | `7000` | `localhost/practice-backend:latest` | Express API — Prisma, Redis, RabbitMQ, metrics |
+| **postgres** | `5432` | `postgres:18-alpine` | Relational storage, persisted via named volume |
+| **redis** | `6379` | `redis:8-alpine` | In-memory cache and counters, persisted via AOF |
+| **rabbitmq** | `5672`, `15672`, `15692` | `rabbitmq:4-management-alpine` | Message broker, management UI, Prometheus plugin |
+| **prometheus** | `9090` | `prom/prometheus:v3` | Centralised metrics scraping and storage |
+| **grafana** | `3001` | `grafana/grafana` | Interactive dashboards, pre-provisioned |
+| **postgres-exporter** | — | `bitnami/postgres-exporter` | Exposes Postgres metrics to Prometheus |
+| **redis-exporter** | — | `oliver006/redis_exporter` | Exposes Redis metrics to Prometheus |
+| **node-exporter** | — | `prom/node-exporter` | Exposes host OS metrics to Prometheus |
 
 ---
 
 ## 🚀 Running the Project (Local Development)
 
-Follow these step-by-step instructions to get the project running on your local machine:
+### Prerequisites
 
-**Step 1: Prerequisites**
-- Install [Docker Engine](https://docs.docker.com/engine/install/) or [Docker Desktop](https://www.docker.com/products/docker-desktop/). Ensure Docker Compose v2 is available.
+- **Podman** ≥ 4.4 (Quadlets require Podman 4.4+) — [install guide](https://podman.io/docs/installation)
+- **systemd** user session enabled (`loginctl enable-linger $USER`)
+- Podman socket enabled for your user:
+  ```bash
+  systemctl --user enable --now podman.socket
+  ```
 
-**Step 2: Environment Configuration**
-- Review the `.env.example` files located in the `frontend`, `backend`, and the root directory.
-- Create `.env` files based on these templates to customize passwords and settings if necessary.
+### Step 1 — Build the Application Images
 
-**Step 3: Start the Stack**
-- Build the images and start the containers in detached mode:
+The frontend and backend use local multi-stage Dockerfiles. Build them with Podman before deploying:
+
 ```bash
-docker compose up --build -d
+# Build the backend image
+podman build -t localhost/practice-backend:latest ./backend
+
+# Build the frontend image
+podman build -t localhost/practice-frontend:latest ./frontend
 ```
 
-**Step 4: Access the Services**
-Once the containers are running and healthy, you can access the applications via the following URLs:
-- **Frontend App:** [http://localhost:3000](http://localhost:3000)
-- **Backend Health Check:** [http://localhost:7000/health](http://localhost:7000/health)
-- **RabbitMQ Dashboard:** [http://localhost:15672](http://localhost:15672) *(Credentials from `.env`)*
-- **Prometheus Dashboard:** [http://localhost:9090](http://localhost:9090)
-- **Grafana Dashboards:** [http://localhost:3001](http://localhost:3001) *(Credentials from `.env`)*
+### Step 2 — Configure Environment Variables
 
-**Managing the Stack:**
-- To view logs: `docker compose logs -f`
-- To stop containers while keeping your data intact: `docker compose down`
-- To stop containers and **wipe all persisted data** (factory reset): `docker compose down -v`
+Review and populate the `.env` files before starting any services:
 
-### Testing the Backend API
-You can interact with the backend API directly using `curl`:
 ```bash
-# Check service health
-curl http://localhost:7000/health
+# Root .env — shared by Postgres, Redis, RabbitMQ, Grafana
+cp .env.example .env && nano .env
 
-# Get current system status
-curl http://localhost:7000/status
+# Backend .env — DATABASE_URL, Redis URL, RabbitMQ URL, etc.
+cp backend/.env.example backend/.env && nano backend/.env
 
-# Create a practice event
-curl -X POST http://localhost:7000/practice \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"hello docker"}'
-
-# View raw Prometheus metrics
-curl http://localhost:7000/metrics
+# Frontend .env — NEXT_PUBLIC_API_BASE_URL
+cp frontend/.env.example frontend/.env && nano frontend/.env
 ```
-*Note: The `POST /practice` endpoint creates a `PracticeEvent` in Postgres via Prisma, increments a Redis counter, publishes a message to RabbitMQ, and updates Prometheus metrics.*
+
+> **Important:** The `EnvironmentFile=` paths in the quadlet files reference absolute paths under `%h` (your home directory). Verify the paths inside `quadlets/*.container` match your actual project location if you cloned it somewhere different.
+
+### Step 3 — Deploy the Stack
+
+Run the provided deploy script to install Quadlets into systemd and start all services:
+
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+The script:
+1. Copies all files from `quadlets/` → `~/.config/containers/systemd/`
+2. Runs `systemctl --user daemon-reload` (triggers `podman-systemd-generator`)
+3. Starts all 10 services in dependency order
+
+### Step 4 — Verify the Stack
+
+```bash
+# View all running Podman containers
+podman ps
+
+# Check the status of a specific service
+systemctl --user status backend.service
+
+# Follow logs from any container
+podman logs -f practice-backend
+
+# Or via systemd journal
+journalctl --user -u backend.service -f
+```
+
+### Step 5 — Access the Services
+
+| Interface | URL |
+| --- | --- |
+| **Frontend App** | [http://localhost:3000](http://localhost:3000) |
+| **Backend Health** | [http://localhost:7000/health](http://localhost:7000/health) |
+| **RabbitMQ Dashboard** | [http://localhost:15672](http://localhost:15672) *(creds from `.env`)* |
+| **Prometheus** | [http://localhost:9090](http://localhost:9090) |
+| **Grafana** | [http://localhost:3001](http://localhost:3001) *(creds from `.env`)* |
 
 ---
 
-## 🌐 Deployment Instructions
+## 🌐 Deployment Instructions (Linux Server)
 
-For a single VM or learning server deployment:
+### Step 1 — Transfer the Repository
 
-**Step 1: Code Transfer**
-- Clone or securely copy the repository to your production server.
-
-**Step 2: Secure Secrets**
-- Replace all default credentials in the three `.env` files with strong, secure passwords. Do not use the defaults in production!
-
-**Step 3: Network Security**
-- Restrict public ports using a firewall (e.g., UFW) or a reverse proxy. In a production environment, you should only expose the frontend and the intended API routes. Internal services (Databases, Prometheus) should not be publicly accessible.
-
-**Step 4: Launch**
-- Run the stack in detached mode:
 ```bash
-docker compose up --build -d
-docker compose ps
+git clone <your-repo-url> ~/podman-stack
+cd ~/podman-stack
 ```
 
-**Step 5: Data Backups**
-- Implement an automated backup strategy for Docker named volumes, particularly `postgres_data`, `rabbitmq_data`, and `grafana_data`.
+### Step 2 — Harden Secrets
 
-*For orchestration platforms (Kubernetes, ECS): Treat this Compose file as a learning baseline. Move secrets into a Secret Manager, utilize managed cloud databases (RDS, ElastiCache) where possible, and execute application database migrations as an independent deployment step.*
+Replace all default credentials in the three `.env` files with strong, unique passwords. Never use the example defaults on a server.
+
+### Step 3 — Enable Lingering (Run Without a Login Session)
+
+For containers to survive logout and start at boot, enable lingering for your user:
+
+```bash
+loginctl enable-linger $USER
+```
+
+### Step 4 — Build Images on the Server
+
+```bash
+podman build -t localhost/practice-backend:latest ./backend
+podman build -t localhost/practice-frontend:latest ./frontend
+```
+
+### Step 5 — Deploy
+
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+Systemd will now manage the containers as user services, auto-restarting them on failure and bringing them up at every boot — no daemon, no root privileges required.
+
+### Step 6 — Network Security
+
+Use a firewall (`ufw`, `firewalld`) or a reverse proxy (Nginx, Caddy) to limit public exposure. Only the frontend (`3000`) and backend (`7000`) should be reachable externally. Internal services — Postgres, Redis, RabbitMQ, Prometheus — should be firewall-blocked from the public interface.
+
+### Step 7 — Data Persistence & Backups
+
+Named volumes are stored under `~/.local/share/containers/storage/volumes/`. Schedule regular backups using `podman volume export` for critical volumes:
+
+```bash
+podman volume export postgres-data > postgres_backup_$(date +%F).tar
+```
+
+---
+
+## 🛑 Tearing Down the Stack
+
+```bash
+chmod +x teardown.sh
+./teardown.sh
+```
+
+The teardown script:
+1. Stops all 10 systemd user services
+2. Removes all Quadlet files from `~/.config/containers/systemd/`
+3. Reloads the systemd daemon
+
+> **Note:** Volumes are **not** deleted by the teardown script. Your persisted data (Postgres, Redis, etc.) is safe. To also wipe volumes:
+> ```bash
+> podman volume rm postgres-data redis-data rabbitmq-data prometheus-data grafana-data
+> ```
+
+---
+
+## 🔬 Testing the Backend API
+
+```bash
+# Health check
+curl http://localhost:7000/health
+
+# System status (Postgres, Redis, RabbitMQ connectivity)
+curl http://localhost:7000/status
+
+# Create a practice event (writes to Postgres, Redis, and RabbitMQ)
+curl -X POST http://localhost:7000/practice \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"hello podman"}'
+
+# Raw Prometheus metrics
+curl http://localhost:7000/metrics
+```
+
+The `POST /practice` endpoint exercises the entire data layer in one request: it creates a `PracticeEvent` in Postgres via Prisma, increments a Redis counter, publishes a message to RabbitMQ, and updates Prometheus counters.
 
 ---
 
 ## 🧠 Technical Decisions & Rationale
 
-- **Pinned Image Tags:** Used major or exact image tags instead of floating `latest` (verified May 2026). This prevents the stack from unexpectedly breaking due to major upstream upgrades. *(Note: Grafana uses `13.0.1-ubuntu` as newer `13.1.0-*` tags were pre-release builds).*
-- **Multi-Stage Builds & Alpine:** Utilized multi-stage builds and Alpine Linux base images for the frontend and backend to drastically reduce the final runtime image sizes and minimize the security attack surface.
-- **Dedicated Bridge Network:** Implemented a custom bridge network to enable reliable container-to-container communication using Compose DNS names (e.g., `postgres`, `backend`).
-- **Robust Health Checks:** Configured health checks on stateful services. The backend is instructed to wait for database and message queue dependencies to become perfectly healthy before starting.
-- **Automated Prisma Migrations:** Prisma migrations are triggered automatically on the backend container's start. This is a beginner-friendly approach for this lab. *(In a strict production environment, migrations should be isolated to a separate release job).*
-- **Native RabbitMQ Metrics:** Utilized the built-in `rabbitmq_prometheus` plugin to export metrics, avoiding the need for an additional, potentially stale standalone exporter container.
-- **Pre-provisioned Observability:** Prometheus and Grafana are configured via file provisioning so dashboards and data sources are immediately available without any manual UI setup.
+| Decision | Rationale |
+| --- | --- |
+| **Podman Quadlets over Compose** | Quadlets integrate directly with systemd — no separate daemon process. Containers become real systemd units with `Restart=`, `After=`, journald logging, and `systemctl enable` boot behaviour out of the box. |
+| **Rootless Podman** | All containers run as your non-root user. A compromised container cannot escalate to root on the host. This is the recommended production posture for single-server deployments. |
+| **`Wants=` / `After=` for startup ordering** | Systemd natively handles dependency ordering. The backend declares `Wants=postgres.service redis.service rabbitmq.service` so systemd starts them first and restarts the backend if a dependency fails. |
+| **`Restart=on-failure` for the backend** | If Postgres isn't fully ready when the backend starts, the container exits and systemd immediately retries. This is a clean alternative to `healthcheck` + `depends_on: condition: service_healthy` from Compose. |
+| **`Restart=always` for stateful services** | Postgres, Redis, and RabbitMQ use `Restart=always` to guarantee they survive transient failures without manual intervention. |
+| **`:Z` SELinux volume labels** | All volume mounts use the `:Z` relabelling flag so SELinux (on Fedora/RHEL systems) grants the container the correct context to read/write the volume. Omitting this causes silent permission errors. |
+| **Named volumes over bind mounts** | Named volumes are managed by Podman, portable via `podman volume export`, and not exposed to accidental host-side modification. |
+| **Pinned image tags** | Major or specific tags are used instead of `:latest` to prevent silent upstream breakage between deploys. |
+| **Multi-stage builds** | The frontend and backend Dockerfiles use multi-stage builds with Alpine base images to produce small, minimal runtime images with a reduced attack surface. |
+| **Native RabbitMQ Prometheus plugin** | The built-in `rabbitmq_prometheus` plugin is enabled at startup, eliminating the need for an extra third-party exporter container. |
+| **Pre-provisioned Grafana** | Prometheus data sources and dashboards are provisioned via config files mounted into Grafana, so the observability stack is ready immediately after `./deploy.sh` with no manual UI setup. |
+| **Automated Prisma migrations** | Migrations run automatically when the backend container starts. This is pragmatic for a learning stack. *(In strict production, migrations should run as a separate, ordered release step before the application starts.)* |
 
 ---
 
 ## 🚀 Potential Improvements
 
-With further development, this stack could be enhanced by:
-- **Testing:** Adding integration tests utilizing Testcontainers.
-- **Background Processing:** Introducing a dedicated backend worker container to actively consume and process RabbitMQ messages.
-- **Enhanced Monitoring:** Adding robust alert rules (e.g., Alertmanager) and richer Grafana dashboards.
-- **Reverse Proxy & TLS:** Implementing TLS and a reverse proxy such as Traefik, Nginx, or Caddy for secure routing and automatic SSL certificates.
-- **Secret Management:** Replacing `.env` demo passwords with native Docker Secrets or integrating an external Secret Manager (like HashiCorp Vault).
-- **CI/CD Pipelines:** Adding Continuous Integration checks for code linting, automated builds, image vulnerability scanning, and Docker Compose syntax validation.
+| Area | Improvement |
+| --- | --- |
+| **Secret Management** | Replace `.env` files with `podman secret` or an external secret manager (e.g. HashiCorp Vault) to avoid storing credentials in flat files. |
+| **Quadlet `HealthCmd=`** | Add `HealthCmd=` entries to Redis and RabbitMQ quadlets for richer health-check semantics visible via `podman healthcheck run`. |
+| **Background Worker** | Add a dedicated backend worker Quadlet that consumes and processes RabbitMQ messages, separating queue consumption from the API process. |
+| **Alerting** | Integrate Alertmanager with Prometheus and wire up alert rules for service downtime, high error rates, and queue depth. |
+| **Reverse Proxy + TLS** | Deploy Caddy or Nginx as a quadlet in front of the frontend and backend, with automatic TLS via Let's Encrypt for a proper HTTPS setup. |
+| **Image Registry** | Push built images to a private registry (e.g. GitHub Container Registry) so the server can pull images via `podman pull` instead of building locally. |
+| **CI/CD Pipeline** | Add a GitHub Actions workflow for linting, building, image vulnerability scanning (Trivy), and automatic image pushes on merge. |
+| **Integration Tests** | Write integration tests using Testcontainers to spin up ephemeral Podman containers and validate the full data path in CI. |
+| **Pod Grouping** | Consider grouping tightly coupled containers (e.g. backend + its exporters) into a Podman **Pod** Quadlet for shared network namespace and simpler lifecycle management. |

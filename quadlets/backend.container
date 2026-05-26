@@ -1,0 +1,19 @@
+[Unit]
+Description=Express Backend API
+
+Wants=postgres.service redis.service rabbitmq.service
+After=postgres.service redis.service rabbitmq.service network-online.target
+
+[Container]
+Image=localhost/practice-backend:latest
+ContainerName=practice-backend
+Network=podman-net.network
+PublishPort=7000:7000
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/backend/.env
+
+[Service]
+# If the DB isn't fully ready, the container exits and systemd instantly restarts it
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

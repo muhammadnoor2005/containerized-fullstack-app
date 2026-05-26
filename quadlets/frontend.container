@@ -1,0 +1,17 @@
+[Unit]
+Description=Next.js Frontend
+Wants=backend.service
+After=backend.service network-online.target
+
+[Container]
+Image=localhost/practice-frontend:latest
+ContainerName=practice-frontend
+Network=podman-net.network
+PublishPort=3000:3000
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/frontend/.env
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

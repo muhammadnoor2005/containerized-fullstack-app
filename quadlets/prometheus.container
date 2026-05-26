@@ -1,0 +1,20 @@
+[Unit]
+Description=Prometheus Metrics Server
+Wants=backend.service
+After=network-online.target
+
+[Container]
+Image=docker.io/prom/prometheus:v3
+ContainerName=practice-prometheus
+Network=podman-net.network
+PublishPort=9090:9090
+Volume=prometheus-data.volume:/prometheus:Z
+Volume=%h/Local_Disk/360Xpert/practice_projects/docker-project/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+
+Exec=--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --web.enable-lifecycle
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -6,7 +6,7 @@ import { config } from "../service/config.service.js";
 
 export function rootController(_req, res) {
   res.json({
-    name: "docker-practice-backend",
+    name: "podman-practice-backend",
     endpoints: ["/health", "/status", "/practice", "/metrics"],
   });
 }

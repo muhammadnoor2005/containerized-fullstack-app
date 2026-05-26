@@ -1,0 +1,24 @@
+[Unit]
+Description=Grafana Dashboard Server
+Wants=prometheus.service
+After=prometheus.service
+
+[Container]
+Image=docker.io/grafana/grafana:13.0.1-ubuntu
+ContainerName=practice-grafana
+Network=podman-net.network
+PublishPort=3001:3000
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+Environment=GF_USERS_ALLOW_SIGN_UP=false
+
+User=0:0
+
+Volume=grafana-data.volume:/var/lib/grafana:Z
+Volume=%h/Local_Disk/360Xpert/practice_projects/docker-project/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+Volume=%h/Local_Disk/360Xpert/practice_projects/docker-project/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

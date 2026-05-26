@@ -1,0 +1,21 @@
+[Unit]
+Description=PostgreSQL Database
+After=network-online.target
+
+[Container]
+Image=docker.io/library/postgres:18-alpine
+ContainerName=practice-postgres
+Network=podman-net.network
+Volume=postgres-data.volume:/var/lib/postgresql:Z
+PublishPort=5432:5432
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+HealthCmd=/bin/sh -c "pg_isready -U user -d postgres"
+HealthInterval=10s
+HealthRetries=5
+
+[Service]
+Restart=always
+TimeoutStartSec=60
+
+[Install]
+WantedBy=default.target

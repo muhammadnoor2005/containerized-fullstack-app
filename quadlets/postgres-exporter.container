@@ -1,0 +1,18 @@
+[Unit]
+Description=Prometheus PostgreSQL Exporter
+Wants=postgres.service
+After=postgres.service
+
+[Container]
+Image=docker.io/prometheuscommunity/postgres-exporter:v0.19.1
+ContainerName=practice-postgres-exporter
+Network=podman-net.network
+
+
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+
+[Service]
+Restart=unless-stopped
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=RabbitMQ Message Broker
+
+[Container]
+Image=docker.io/library/rabbitmq:4-management-alpine
+ContainerName=practice-rabbitmq
+Network=podman-net.network
+Volume=rabbitmq-data.volume:/var/lib/rabbitmq:Z
+PublishPort=5672:5672
+PublishPort=15672:15672
+PublishPort=15692:15692
+EnvironmentFile=%h/Local_Disk/360Xpert/practice_projects/docker-project/.env
+Exec=sh -c "rabbitmq-plugins enable --offline rabbitmq_prometheus && rabbitmq-server"
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

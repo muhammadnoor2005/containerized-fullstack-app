@@ -89,7 +89,7 @@ export default function Home() {
         <section className="flex flex-col justify-between gap-5 border-b border-zinc-200 pb-6 md:flex-row md:items-end">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.12em] text-teal-700">
-              Docker Compose Lab
+              Podman Lab
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-normal text-zinc-950 sm:text-4xl">
               Full-stack service practice

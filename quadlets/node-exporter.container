@@ -1,0 +1,20 @@
+[Unit]
+Description=Prometheus Node Exporter (Host Metrics)
+
+[Container]
+Image=docker.io/prom/node-exporter:v1.11.1
+ContainerName=practice-node-exporter
+Network=podman-net.network
+
+PodmanArgs=--pid=host
+
+# read-only bind mount of the host root filesystem to /host inside the container
+Volume=/:/host:ro
+
+Exec=--path.rootfs=/host
+
+[Service]
+Restart=unless-stopped
+
+[Install]
+WantedBy=default.target

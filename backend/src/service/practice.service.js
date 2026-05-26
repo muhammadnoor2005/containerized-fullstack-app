@@ -6,7 +6,7 @@ import { createPracticeEvent } from "../repository/practiceEvent.repository.js";
 
 export async function createPracticeWorkflow(message) {
   const payload = {
-    message: message || "hello from docker compose",
+    message: message || "hello from podman compose",
     source: "express-prisma-redis-rabbitmq",
   };
 

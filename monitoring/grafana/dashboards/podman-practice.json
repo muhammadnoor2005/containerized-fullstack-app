@@ -143,7 +143,7 @@
   "preload": false,
   "schemaVersion": 42,
   "tags": [
-    "docker",
+    "podman",
     "practice"
   ],
   "templating": {
@@ -155,7 +155,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Docker Practice Overview",
-  "uid": "docker-practice-overview",
+  "title": "Podman Practice Overview",
+  "uid": "podman-practice-overview",
   "version": 1
 }

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Docker Practice Stack",
-  description: "A Docker Compose practice project with Express, Next.js, Postgres, Redis, RabbitMQ, Prometheus, and Grafana.",
+  title: "Podman Practice Stack",
+  description: "A Podman practice project with Express, Next.js, Postgres, Redis, RabbitMQ, Prometheus, and Grafana.",
 };
 
 export default function RootLayout({
